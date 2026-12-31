@@ -45,13 +45,14 @@
         channelError: document.getElementById('channel-error'),
     };
 
-    async function api(action, { method = 'GET', body = null } = {}) {
+    async function api(action, { method = 'GET', body = null, params = null } = {}) {
         const headers = { 'Accept': 'application/json' };
         if (method === 'POST') {
             headers['Content-Type'] = 'application/json';
             headers['X-CSRF-Token'] = state.csrfToken;
         }
-        const res = await fetch(`/api.php?action=${encodeURIComponent(action)}`, {
+        const qs = new URLSearchParams({ action, ...(params || {}) });
+        const res = await fetch(`/api.php?${qs.toString()}`, {
             method,
             headers,
             body: body ? JSON.stringify(body) : null,
@@ -202,8 +203,12 @@
     async function pollMessages(reset = false) {
         if (!state.user || !state.activeChannelId) return;
         try {
-            const qs = `messages&channel_id=${state.activeChannelId}&since_id=${reset ? 0 : state.lastMessageId}`;
-            const data = await api(qs);
+            const data = await api('messages', {
+                params: {
+                    channel_id: String(state.activeChannelId),
+                    since_id: String(reset ? 0 : state.lastMessageId),
+                },
+            });
             appendMessages(data.messages || [], reset);
             renderOnlineUsers(data.online_users || []);
             el.syncStatus.textContent = 'live';
